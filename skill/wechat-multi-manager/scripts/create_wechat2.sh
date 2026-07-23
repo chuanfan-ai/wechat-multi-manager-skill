@@ -14,7 +14,14 @@ fi
 
 script_dir="$(cd "$(/usr/bin/dirname "$0")" && /bin/pwd -P)"
 user_name="$(/usr/bin/id -un)"
-user_home="$(/usr/bin/dscl . -read "/Users/$user_name" NFSHomeDirectory | /usr/bin/awk '{print $2}')"
+user_home="${HOME:-/Users/$user_name}"
+if [[ ! -d "$user_home" ]]; then
+  user_home="$(/usr/bin/dscl . -read "/Users/$user_name" NFSHomeDirectory 2>/dev/null | /usr/bin/awk '{print $2}')"
+fi
+if [[ ! -d "$user_home" ]]; then
+  printf '%s\n' 'ERROR: could not resolve the current user home directory.' >&2
+  exit 1
+fi
 original='/Applications/WeChat.app'
 original_plist="$original/Contents/Info.plist"
 applications="$user_home/Applications"
@@ -32,10 +39,20 @@ source_build="$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$original_pli
 target_core="$target/Contents/MacOS/WeChat"
 
 escaped_core="$(/usr/bin/python3 -c 'import re,sys; print(re.escape(sys.argv[1]))' "$target_core")"
-if /usr/bin/pgrep -fx "$escaped_core" >/dev/null 2>&1; then
-  printf '%s\n' 'ERROR: 微信2正在运行，请退出后再重新生成。' >&2
-  exit 1
-fi
+pgrep_exit=0
+/usr/bin/pgrep -fx "$escaped_core" >/dev/null 2>&1 || pgrep_exit=$?
+case "$pgrep_exit" in
+  0)
+    printf '%s\n' 'ERROR: 微信2正在运行，请退出后再重新生成。' >&2
+    exit 1
+    ;;
+  1)
+    ;;
+  *)
+    printf 'ERROR: 无法可靠判断微信2运行状态（pgrep exit %s），已停止安装。\n' "$pgrep_exit" >&2
+    exit 1
+    ;;
+esac
 
 /bin/mkdir -p "$applications" "$profile_home"
 staging="$(/usr/bin/mktemp -d "$applications/.微信2-building.XXXXXX")"

@@ -7,7 +7,14 @@ if [[ "$(/usr/bin/uname -s)" != "Darwin" ]]; then
 fi
 
 user_name="$(/usr/bin/id -un)"
-user_home="$(/usr/bin/dscl . -read "/Users/$user_name" NFSHomeDirectory | /usr/bin/awk '{print $2}')"
+user_home="${HOME:-/Users/$user_name}"
+if [[ ! -d "$user_home" ]]; then
+  user_home="$(/usr/bin/dscl . -read "/Users/$user_name" NFSHomeDirectory 2>/dev/null | /usr/bin/awk '{print $2}')"
+fi
+if [[ ! -d "$user_home" ]]; then
+  printf '%s\n' 'ERROR: could not resolve the current user home directory.' >&2
+  exit 1
+fi
 original='/Applications/WeChat.app'
 original_plist="$original/Contents/Info.plist"
 target="$user_home/Applications/微信2.app"
@@ -51,9 +58,16 @@ fi
 
 escaped_core="$(/usr/bin/python3 -c 'import re,sys; print(re.escape(sys.argv[1]))' "$core")"
 running='no'
-if /usr/bin/pgrep -fx "$escaped_core" >/dev/null 2>&1; then
-  running='yes'
-fi
+pgrep_exit=0
+/usr/bin/pgrep -fx "$escaped_core" >/dev/null 2>&1 || pgrep_exit=$?
+case "$pgrep_exit" in
+  0) running='yes' ;;
+  1) running='no' ;;
+  *)
+    printf 'ERROR: 无法可靠判断微信2运行状态（pgrep exit %s）。\n' "$pgrep_exit" >&2
+    exit 1
+    ;;
+esac
 for residual in "$user_home/Applications"/.微信2-building-* "$user_home/Applications"/.微信2-previous-*; do
   if [[ -e "$residual" ]]; then
     printf 'ERROR: residual installer item %s\n' "$residual" >&2

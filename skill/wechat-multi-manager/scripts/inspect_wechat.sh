@@ -7,7 +7,14 @@ if [[ "$(/usr/bin/uname -s)" != "Darwin" ]]; then
 fi
 
 user_name="$(/usr/bin/id -un)"
-user_home="$(/usr/bin/dscl . -read "/Users/$user_name" NFSHomeDirectory | /usr/bin/awk '{print $2}')"
+user_home="${HOME:-/Users/$user_name}"
+if [[ ! -d "$user_home" ]]; then
+  user_home="$(/usr/bin/dscl . -read "/Users/$user_name" NFSHomeDirectory 2>/dev/null | /usr/bin/awk '{print $2}')"
+fi
+if [[ ! -d "$user_home" ]]; then
+  printf '%s\n' 'ERROR: could not resolve the current user home directory.' >&2
+  exit 1
+fi
 original='/Applications/WeChat.app'
 plist="$original/Contents/Info.plist"
 

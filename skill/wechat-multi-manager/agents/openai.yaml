@@ -1,0 +1,4 @@
+interface:
+  display_name: "微信双开管理器"
+  short_description: "在 macOS 上安全生成、校验并隔离独立微信2副本"
+  default_prompt: "使用 $wechat-multi-manager 检查本机官方微信并安全生成、校验独立的微信2副本。"
